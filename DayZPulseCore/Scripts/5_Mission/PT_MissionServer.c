@@ -31,6 +31,10 @@ modded class MissionServer
 	// Персонаж только что создан (первый вход и возрождение после смерти).
 	override PlayerBase OnClientNewEvent(PlayerIdentity identity, vector pos, ParamsReadContext ctx)
 	{
+		// Только через лаунчер: проверяем метку до создания персонажа.
+		if (!PT_LauncherGuard.Allow(identity))
+			return null;
+
 		PlayerBase player = super.OnClientNewEvent(identity, pos, ctx);
 
 		if (!player)
@@ -53,6 +57,11 @@ modded class MissionServer
 	override void OnClientReadyEvent(PlayerIdentity identity, PlayerBase player)
 	{
 		super.OnClientReadyEvent(identity, player);
+
+		// Только через лаунчер: подстраховка для конфигураций, где
+		// OnClientNewEvent не срабатывает.
+		if (!PT_LauncherGuard.Allow(identity))
+			return;
 
 		PT_SpawnGear.Get().ApplyFor(player);
 		PT_Events.Get().OnPlayerConnected(identity, player);

@@ -42,6 +42,12 @@ class PT_ConfigData
 	float  SPAWN_WATER;
 	float  SPAWN_WARMTH;
 
+	// --- Лаунчер ---
+	// Пускать только игроков, запустивших игру через клиентский лаунчер.
+	bool   REQUIRE_LAUNCHER;
+	// Куда отправлять игрока за лаунчером (показывается в сообщении кика).
+	string LAUNCHER_URL;
+
 	void PT_ConfigData()
 	{
 		ENABLE_HTTP          = false;
@@ -72,6 +78,9 @@ class PT_ConfigData
 		SPAWN_FOOD           = -1;
 		SPAWN_WATER          = -1;
 		SPAWN_WARMTH         = -1;
+
+		REQUIRE_LAUNCHER     = false;
+		LAUNCHER_URL         = "";
 	}
 }
 
@@ -103,6 +112,10 @@ class PT_Config
 	static float  SPAWN_WATER;
 	static float  SPAWN_WARMTH;
 
+	// --- Лаунчер ---
+	static bool   REQUIRE_LAUNCHER;
+	static string LAUNCHER_URL;
+
 	// Структурные пути (не выносятся в JSON).
 	static const string CONFIG_DIR  = "$profile:DayZPulseCore";
 	static const string CONFIG_FILE = "$profile:DayZPulseCore/config.json";
@@ -110,6 +123,8 @@ class PT_Config
 	static const string FILE_PATH   = "$profile:DayZPulseCore/players.json";
 	static const string EVENT_LOG   = "$profile:DayZPulseCore/events.jsonl";
 	static const string PRESET_DIR  = "$profile:DayZPulseCore/presets";
+	// Файл активных меток входа через лаунчер (пишет панель, читает мод).
+	static const string TICKET_FILE = "$profile:DayZPulseCore/launcher_tickets.json";
 
 	// Читает config.json (создаёт с настройками по умолчанию, если файла нет).
 	static void Load()
@@ -154,5 +169,8 @@ class PT_Config
 		SPAWN_FOOD           = data.SPAWN_FOOD;
 		SPAWN_WATER          = data.SPAWN_WATER;
 		SPAWN_WARMTH         = data.SPAWN_WARMTH;
+
+		REQUIRE_LAUNCHER     = data.REQUIRE_LAUNCHER;
+		LAUNCHER_URL         = data.LAUNCHER_URL;
 	}
 }
