@@ -81,5 +81,8 @@ modded class MissionServer
 		super.OnClientRespawnEvent(identity, player);
 
 		PT_SpawnGear.Get().OnRespawn(player);
+
+		// Точка возрождения — для метки на треке (обрыв линии на смерти).
+		PT_Events.Get().OnPlayerRespawn(identity, player);
 	}
 }

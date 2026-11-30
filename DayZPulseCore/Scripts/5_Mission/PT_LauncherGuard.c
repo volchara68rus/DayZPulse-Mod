@@ -10,6 +10,12 @@
 // ============================================================================
 
 // Файл меток: { "updated": <unix>, "tickets": [ { "key": "...", "name": "..." } ] }
+class PT_TicketEntry
+{
+	string key;
+	string name;
+}
+
 class PT_TicketsData
 {
 	ref array<ref PT_TicketEntry> tickets;
@@ -18,12 +24,6 @@ class PT_TicketsData
 	{
 		tickets = new array<ref PT_TicketEntry>();
 	}
-}
-
-class PT_TicketEntry
-{
-	string key;
-	string name;
 }
 
 class PT_LauncherGuard
@@ -113,8 +113,7 @@ class PT_LauncherGuard
 		if (url != "")
 			message = message + " Скачать: " + url;
 
-		Print("[DayZPulseCore] Отклонён вход без лаунчера: " + identity.GetName()
-			+ " id=" + identity.GetId());
+		Print("[DayZPulseCore] Отклонён вход без лаунчера: " + identity.GetName() + " id=" + identity.GetId());
 
 		GetGame().DisconnectPlayer(identity);
 	}

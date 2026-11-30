@@ -16,6 +16,7 @@
 // Типы событий (строки для JSON).
 //   session_in / session_out          вход и выход игрока
 //   kill / death / suicide / env_death  киллфид
+//   respawn                           возрождение после смерти
 //   hit                               попадание по игроку
 //   item_pickup / item_drop           поднял / выложил предмет
 //   item_into_hands / item_out_hands  взял в руки / убрал
@@ -167,6 +168,15 @@ class PT_Events
 
 		string s = Line("session_in", identity.GetId(), identity.GetName());
 		s += ",\"steamId\":\"" + PT_Util.Escape(identity.GetPlainId()) + "\"";
+
+		// Точка входа — чтобы на карте событий отметить «зашёл» в нужном месте.
+		if (player)
+		{
+			vector pos = player.GetPosition();
+			s += ",\"x\":" + PT_Util.Num(pos[0], 1);
+			s += ",\"z\":" + PT_Util.Num(pos[2], 1);
+		}
+
 		s += "}";
 
 		Add("session_in", s);
@@ -182,15 +192,30 @@ class PT_Events
 		if (key == "")
 			key = identity.GetPlainId();
 
-		if (key != "")
-		{
-			int idx = m_LoggedIn.Find(key);
-			if (idx >= 0)
-				m_LoggedIn.Remove(idx);
-		}
+		// Защита от повторов: движок дёргает отключение дважды (например, при
+		// потере связи и штатном выходе), из-за чего «вышел из игры» попадало
+		// в журнал двумя строками. Пишем выход, только если игрок числился
+		// вошедшим, и сразу снимаем отметку.
+		if (key == "")
+			return;
+
+		int idx = m_LoggedIn.Find(key);
+		if (idx < 0)
+			return;
+
+		m_LoggedIn.Remove(idx);
 
 		string s = Line("session_out", identity.GetId(), identity.GetName());
 		s += ",\"steamId\":\"" + PT_Util.Escape(identity.GetPlainId()) + "\"";
+
+		// Точка выхода — последняя позиция игрока на момент отключения.
+		if (player)
+		{
+			vector pos = player.GetPosition();
+			s += ",\"x\":" + PT_Util.Num(pos[0], 1);
+			s += ",\"z\":" + PT_Util.Num(pos[2], 1);
+		}
+
 		s += "}";
 
 		Add("session_out", s);
@@ -216,10 +241,15 @@ class PT_Events
 
 		PlayerBase killerPlayer = PlayerBase.Cast(killer);
 
+		// Точка смерти — где стоял погибший (рисуется на треке как «умер»).
+		vector deathPos = victim.GetPosition();
+
 		if (killerPlayer && killerPlayer == victim)
 		{
 			// Покончил с собой.
 			string s = Line("suicide", victimId, victimName);
+			s += ",\"x\":" + PT_Util.Num(deathPos[0], 1);
+			s += ",\"z\":" + PT_Util.Num(deathPos[2], 1);
 			s += "}";
 			Add("suicide", s);
 			return;
@@ -235,6 +265,8 @@ class PT_Events
 
 			string s = Line("env_death", victimId, victimName);
 			s += ",\"source\":\"" + PT_Util.Escape(envName) + "\"";
+			s += ",\"x\":" + PT_Util.Num(deathPos[0], 1);
+			s += ",\"z\":" + PT_Util.Num(deathPos[2], 1);
 			s += "}";
 			Add("env_death", s);
 			return;
@@ -267,9 +299,27 @@ class PT_Events
 		s += ",\"killerName\":\"" + PT_Util.Escape(killerName) + "\"";
 		s += ",\"weapon\":\"" + PT_Util.Escape(weapon) + "\"";
 		s += ",\"distance\":" + PT_Util.Num(distance, 1);
+		s += ",\"x\":" + PT_Util.Num(a[0], 1);
+		s += ",\"z\":" + PT_Util.Num(a[2], 1);
 		s += "}";
 
 		Add("kill", s);
+	}
+
+	// Возрождение после смерти: точка появления и новая линия трека.
+	void OnPlayerRespawn(PlayerIdentity identity, PlayerBase player)
+	{
+		if (!PT_Config.ENABLE_EVENTS || !identity || !player)
+			return;
+
+		string s = Line("respawn", identity.GetId(), identity.GetName());
+
+		vector pos = player.GetPosition();
+		s += ",\"x\":" + PT_Util.Num(pos[0], 1);
+		s += ",\"z\":" + PT_Util.Num(pos[2], 1);
+		s += "}";
+
+		Add("respawn", s);
 	}
 
 	// Попадание по игроку (для киллфида и античита).
@@ -327,7 +377,7 @@ class PT_Events
 	// Записывает событие предмета: тип, класс предмета, слот и владелец.
 	void ItemEvent(string type, EntityAI item, PlayerBase owner, string slot)
 	{
-		if (!PT_Config.ENABLE_EVENTS || !item)
+		if (!PT_Config.ENABLE_EVENTS || !item || !owner)
 			return;
 
 		string className = item.GetType();
@@ -339,16 +389,19 @@ class PT_Events
 		string id = "";
 		string name = "";
 
-		if (owner)
-		{
-			PlayerIdentity ident = owner.GetIdentity();
+		PlayerIdentity ident = owner.GetIdentity();
 
-			if (ident)
-			{
-				id = ident.GetId();
-				name = ident.GetName();
-			}
+		if (ident)
+		{
+			id = ident.GetId();
+			name = ident.GetName();
 		}
+
+		// Без личности игрока событие не привязать к человеку: так движок
+		// «достаёт» предметы при выгрузке инвентаря, и в списке появлялись
+		// строки без игрока. Не пишем их.
+		if (id == "")
+			return;
 
 		string s = Line(type, id, name);
 		s += ",\"class\":\"" + PT_Util.Escape(className) + "\"";
